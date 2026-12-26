@@ -1,21 +1,59 @@
 # Mullet Mayhem
 
-Zero defects. Full mullet. A small, standalone Phaser platformer about getting quality sorted on an Australian construction site.
+**Zero defects. Full mullet.**
 
-## Get on the tools
+Mullet Mayhem is a browser platformer set on an Australian construction site. Play as Bazza, a clipboard-wielding quality inspector, and make it through **The Concrete Jungle** to release the final hold point.
+
+![Bazza in his yellow hard hat and orange hi-vis shirt, clipboard in hand, on a pixel-art construction site](src/assets/title.jpg)
+
+## Play The Concrete Jungle
+
+Collect golden clipboards, look for certificates on higher routes, and inspect dodgy workmanship when the prompt appears. Watch for trenches, moving excavators, and the warning marker before debris drops.
+
+Bazza starts with three hearts. Falling into a trench costs one heart and returns you to the last checkpoint you reached. Sausage rolls restore one heart, and iced coffee gives you an eight-second speed boost.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | A / D or ← / → | Left and right buttons |
+| Jump | W, ↑, or Space | Jump button |
+| Inspect a nearby defect | E | Checkmark button |
+| Pause | Escape | Pause button |
+
+Hold jump to go higher. On phones, rotate to landscape and hold a direction while tapping jump. The game pauses when you switch tabs.
+
+The finish screen rates you on how many of the five defects you identified. Find all five to earn **Certified Legend**. Clipboards are worth 100 points, certificates 500, and inspections 250. Finishing adds 1,000 points plus 250 per remaining heart. Collecting all 12 clipboards and inspecting all five defects each earns a separate 1,000-point bonus.
+
+Your high score, sound preference, and play stats are saved in the current browser. No account or backend is required.
+
+## Run locally
+
+With Node.js and npm installed, run these commands from the repository root.
 
 ```sh
-npm install
+npm ci
 npm run dev
+```
+
+Open the local URL printed by Vite.
+
+## Build and test
+
+```sh
 npm run build
 npm test
+npx playwright install chromium  # Once per development environment
 npm run test:e2e
 ```
 
-Open the local Vite URL in a browser. The production build is static in `dist/` and can be served from any static host. Playwright requires a Chromium installation (`npx playwright install chromium`). No server or account is required. The fixed 960 × 540 canvas scales to fit; rotate a mobile device to landscape.
+The production build checks TypeScript and writes the static site to `dist/`. Serve that directory with a static host. Playwright starts its own local server and checks the start, pause, restart, and checkpoint retry flows.
 
-Move with A/D or arrows, jump with W/up/space, inspect with E, and pause with Escape. Touch controls appear on touch devices. Hold jump for a higher leap. Collect records and inspect defects before reaching the hold point. Iced coffee gives a temporary speed boost; sausage rolls restore health.
+## Edit the game
 
-## Under the hard hat
-
-`src/level.ts` contains the handcrafted level definition and is the starting point for adding levels or replacing placeholder artwork. `src/model.ts` holds session rules, scoring and versioned localStorage persistence independently of Phaser. `src/main.ts` contains scenes, physics and presentation. The title and site illustrations live in `src/assets/`. Replace them with images in the same 16:9 aspect ratio. `src/art.ts` defines the in-game pixel sprites, animation poses, terrain surfaces and effects. Balancing values are in the model. Audio uses short original synthesized effects and can be replaced independently in the `sound` function. No external assets are required for gameplay; web fonts have local fallbacks. This static web app can later be wrapped with Capacitor.
+| File | What it controls |
+| --- | --- |
+| [`src/level.ts`](src/level.ts) | The handcrafted level layout, including platforms, pickups, defects, hazards, checkpoints, and the finish. |
+| [`src/model.ts`](src/model.ts) | Scoring, health, power-ups, quality ratings, and versioned browser saves. |
+| [`src/main.ts`](src/main.ts) | Phaser scenes, movement and collisions, keyboard and touch input, and sound effects. |
+| [`src/art.ts`](src/art.ts) | Pixel sprites, Bazza’s animation poses, terrain, parallax, and visual effects. |
+| [`src/assets/`](src/assets/) | The 16:9 title illustration and construction site backdrop. |
+| [`src/style.css`](src/style.css) | The menus, HUD, and responsive layout around the 960 × 540 game canvas. |
