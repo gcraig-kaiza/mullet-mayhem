@@ -1,0 +1,165 @@
+import Phaser from 'phaser';
+import { Session, loadSave, saveData, rating } from './model';
+import { level, totalClips } from './level';
+import { defectArt, drawBackdrop, ground, platform, prepareArt, sparks, trench } from './art';
+import menuArt from './assets/title.jpg';
+import siteArt from './assets/site.jpg';
+import './style.css';
+
+const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
+let save = loadSave();
+let session = new Session();
+let game: Phaser.Game;
+const fmt = (n:number) => n.toLocaleString('en-AU');
+const icon = (name:string) => ({sound: save.sound ? '♫' : '♪', pause:'Ⅱ', play:'▶'}[name] || name);
+function sound(frequency=600, duration=.09) { if (!save.sound) return; try { const ctx = new AudioContext(); const osc=ctx.createOscillator(), gain=ctx.createGain(); osc.type='square'; osc.frequency.value=frequency; gain.gain.setValueAtTime(.035,ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration); osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime+duration); osc.onended=()=>void ctx.close(); } catch { /* audio is optional */ } }
+function toggleSound() { save.sound=!save.sound; saveData(save); document.querySelectorAll<HTMLElement>('[data-sound]').forEach(b=>b.textContent=icon('sound')); }
+function buttonEvents() { document.querySelectorAll<HTMLElement>('[data-sound]').forEach(b=>b.onclick=toggleSound); }
+function menu() { overlay.className='menu-overlay'; overlay.innerHTML=`<div class="topbar"><div class="brand"><span class="brand-mark">A</span><span>assure<small>QUALITY, SORTED.</small></span></div><div class="top-right"><button class="sound" data-sound aria-label="Toggle sound">${icon('sound')}</button></div></div><div class="menu-content"><h1>MULLET<br><em>MAYHEM</em></h1><div class="tagline">ZERO DEFECTS. <b>FULL MULLET.</b></div><p>There's chaos on site, mate.<br>Grab your clipboard and sort it out.</p><button class="primary" id="play">LET'S GO <span>→</span></button><button class="how" id="how">ⓘ &nbsp; HOW TO PLAY</button></div><div class="menu-bottom"><span>HIGH SCORE <b>${fmt(save.highScore)}</b></span><span>THE CONCRETE JUNGLE</span></div>`; document.querySelector<HTMLButtonElement>('#play')!.onclick=start; document.querySelector<HTMLButtonElement>('#how')!.onclick=how; buttonEvents(); }
+function how() { overlay.insertAdjacentHTML('beforeend',`<div class="modal-back"><div class="modal"><div class="modal-kicker">SITE INDUCTION / 01</div><h2>THE TOOLBOX TALK</h2><p>Get Bazza to the final hold point. Collect quality records, spot dodgy work and watch your step.</p><div class="instructions"><div><b>← → / A D</b><span>Move around site</span></div><div><b>SPACE / W / ↑</b><span>Jump (hold for more air)</span></div><div><b>E</b><span>Inspect nearby defects</span></div><div><b>ESC</b><span>Take a breather</span></div></div><p class="hint">On mobile? Use the on-screen controls, mate.</p><button class="primary" id="close-how">GOT IT <span>→</span></button></div></div>`); document.querySelector<HTMLButtonElement>('#close-how')!.onclick=()=>document.querySelector('.modal-back')?.remove(); }
+function start() { session = new Session(); save.plays++; saveData(save); overlay.innerHTML=''; overlay.className=''; game.scene.stop('Menu'); game.scene.start('Game'); }
+function result(won:boolean) { const newHigh=session.score>save.highScore; save.highScore=Math.max(save.highScore,session.score); if(won) save.completed++; saveData(save); overlay.className='result-overlay'; overlay.innerHTML=`<div class="result-card"><div class="modal-kicker">${won?'THE CONCRETE JUNGLE / COMPLETE':'INCIDENT REPORT / GAME OVER'}</div><h2>${won?'HOLD POINT<br><em>RELEASED!</em>':"YOU'VE BEEN<br><em>NCR'D!</em>"}</h2><p>${won?'Good work, legend. That site is looking a whole lot better.':'Even legends have an off day, mate. Back on the tools?'}</p><div class="result-score"><small>${newHigh?'★ NEW HIGH SCORE ★':'TOTAL SCORE'}</small><strong>${fmt(session.score)}</strong></div>${won?`<div class="result-stats"><span>▣ ${session.clipboards}/${totalClips}<small>RECORDS</small></span><span>✓ ${session.inspected.size}/${level.defects.length}<small>DEFECTS</small></span><span>♥ ${session.health}/3<small>HEALTH</small></span></div><div class="rating">QUALITY RATING <b>${rating(session.inspected.size,level.defects.length)}</b></div>`:`<p class="hint">HIGH SCORE &nbsp; ${fmt(save.highScore)}</p>`}<button class="primary" id="retry">${won?'PLAY AGAIN':'GIVE IT ANOTHER CRACK'} <span>→</span></button><button class="how" id="menu">MAIN MENU</button></div>`; document.querySelector<HTMLButtonElement>('#retry')!.onclick=start; document.querySelector<HTMLButtonElement>('#menu')!.onclick=()=>{ game.scene.stop('Game'); game.scene.start('Menu'); }; }
+function hud() { overlay.innerHTML=`<div class="hud"><div class="hud-brand">A</div><div class="hud-item"><small>SCORE</small><b id="score">0</b></div><div class="hud-item"><small>HEALTH</small><b id="health" class="hearts">♥ ♥ ♥</b></div><div class="hud-item"><small>RECORDS</small><b id="records">0/${totalClips}</b></div><div class="hud-item"><small>DEFECTS</small><b id="defects">0/${level.defects.length}</b></div><div class="hud-item power" id="power"></div><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div><div class="level-label"><span>01</span> THE CONCRETE JUNGLE</div><div id="message"></div><div id="prompt"></div><div class="touch"><div class="touch-left"><button data-key="left" aria-label="Move left">◀</button><button data-key="right" aria-label="Move right">▶</button></div><div class="touch-right"><button data-key="inspect" aria-label="Inspect">✓</button><button data-key="jump" aria-label="Jump">▲</button></div></div>`; document.querySelector<HTMLButtonElement>('#pause')!.onclick=()=>pause(); setupTouch(); }
+const touch={left:false,right:false,jump:false,inspect:false};
+function setupTouch(){ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(el=>{const key=el.dataset.key as keyof typeof touch; const set=(v:boolean)=>(e:PointerEvent)=>{e.preventDefault(); touch[key]=v; if(v) el.setPointerCapture(e.pointerId);}; el.addEventListener('pointerdown',set(true)); el.addEventListener('pointerup',set(false)); el.addEventListener('pointercancel',set(false)); el.addEventListener('lostpointercapture',()=>touch[key]=false);}); }
+function pause(){ if (!game.scene.isActive('Game')) return; game.scene.pause('Game'); Object.keys(touch).forEach(k=>touch[k as keyof typeof touch]=false); overlay.insertAdjacentHTML('beforeend',`<div class="modal-back"><div class="modal"><div class="modal-kicker">SMOKO BREAK</div><h2>TOOLS DOWN.</h2><p>Take five, mate. The concrete isn't going anywhere.</p><button class="primary" id="resume">BACK TO IT <span>→</span></button><button class="secondary" id="restart">RESTART LEVEL</button><button class="secondary" data-sound>${icon('sound')}</button><button class="how" id="quit">MAIN MENU</button></div></div>`); document.querySelector<HTMLButtonElement>('#resume')!.onclick=()=>{document.querySelector('.modal-back')?.remove();game.scene.resume('Game');}; document.querySelector<HTMLButtonElement>('#restart')!.onclick=()=>{game.scene.stop('Game');start();}; document.querySelector<HTMLButtonElement>('#quit')!.onclick=()=>{game.scene.stop('Game');game.scene.start('Menu');}; buttonEvents(); }
+class BootScene extends Phaser.Scene { constructor(){super('Boot');} create(){this.scene.start('Preload');} }
+class PreloadScene extends Phaser.Scene {
+ constructor(){ super('Preload'); }
+ preload(){
+  this.load.image('menu-art', menuArt);
+  this.load.image('site-art', siteArt);
+ }
+ create(){
+  prepareArt(this);
+  this.scene.start('Menu');
+ }
+}
+class MainMenuScene extends Phaser.Scene {
+ constructor(){ super('Menu'); }
+ create(){
+  this.add.image(0, 0, 'menu-art').setOrigin(0).setDisplaySize(960, 540);
+  menu();
+ }
+}
+const hazardBounds = {
+ barrier: { x: -25, y: -12, w: 50, h: 28 },
+ excavator: { x: -39, y: -29, w: 72, h: 47 },
+ pipe: { x: -22, y: -24, w: 44, h: 40 },
+ debris: { x: -13, y: -11, w: 26, h: 24 },
+} as const;
+
+class GameScene extends Phaser.Scene {
+ player!:Phaser.Physics.Arcade.Sprite; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; keys!:Record<string,Phaser.Input.Keyboard.Key>; platforms!:Phaser.Physics.Arcade.StaticGroup; ledges!:Phaser.Physics.Arcade.StaticGroup; flags = new Map<number, Phaser.GameObjects.Rectangle>(); items!:Phaser.Physics.Arcade.StaticGroup; defects: {data:typeof level.defects[number], marker:Phaser.GameObjects.Container}[]=[]; hazards: {x:number,kind:typeof level.hazards[number]['kind'],visual:Phaser.GameObjects.Container}[]=[]; near:typeof level.defects[number]|null=null; lastGround=0; jumpQueued=-1000; jumpWas=false; inspectWas=false; finished=false; bannerTimer?:ReturnType<typeof setTimeout>;
+ constructor(){super('Game');}
+ create(){ this.defects=[];this.hazards=[];this.flags.clear();this.finished=false;this.lastGround=0;this.jumpQueued=-1000;this.jumpWas=false;this.inspectWas=false; this.physics.world.setBounds(0,0,level.width,700);this.cameras.main.setBounds(0,0,level.width,540); drawBackdrop(this,level.width); const g=this.add.graphics(); const gaps=level.trenches; let left=0; for(const gap of gaps){ground(g,left,460,gap.x-left);left=gap.x+gap.w;}ground(g,left,460,level.width-left);
+ for (const gap of gaps) trench(g, gap.x, level.ground, gap.w);
+ this.platforms=this.physics.add.staticGroup(); this.ledges=this.physics.add.staticGroup(); const rect=(x:number,y:number,w:number,h:number,group=this.platforms)=>{const r=this.add.rectangle(x+w/2,y+h/2,w,h,0x000000,0);this.physics.add.existing(r,true);group.add(r);}; left=0;for(const gap of gaps){rect(left,460,gap.x-left,80);left=gap.x+gap.w;}rect(left,460,level.width-left,80);
+ for (const p of level.platforms) {
+  platform(g, p.x - p.w / 2, p.y, p.w);
+  rect(p.x - p.w / 2, p.y, p.w, 18, this.ledges);
+ }
+ for (const cp of level.checkpoints) {
+  g.fillStyle(0x27404c).fillRect(cp.x, 348, 5, 112);
+  const flag = this.add.rectangle(cp.x + 5, 350, 94, 25, 0xf2bc3b).setOrigin(0).setStrokeStyle(2, 0x27404c);
+  this.flags.set(cp.x, flag);
+  this.add.text(cp.x + 11, 356, 'CHECKPOINT', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: '#183238' });
+ }
+ g.fillStyle(0x314a40);g.fillRect(level.finish,320,9,140);g.fillStyle(0xf2b930);g.fillRect(level.finish+9,325,80,47);this.add.text(level.finish+18,333,'HOLD\nPOINT',{fontFamily:'Arial',fontSize:'13px',fontStyle:'bold',color:'#263d35'});
+ this.items = this.physics.add.staticGroup();
+ for (const item of level.items) {
+  const sprite = this.add.image(item.x, item.y, item.kind);
+  this.physics.add.existing(sprite, true);
+  this.items.add(sprite);
+  sprite.setData('item', item);
+  this.tweens.add({ targets: sprite, y: item.y - 6, duration: 800, yoyo: true, repeat: -1, delay: item.x % 400 });
+ }
+ for (const defect of level.defects) {
+  const marker = this.add.container(defect.x, 435);
+  const badge = this.add.rectangle(0, -43, 20, 20, 0x323640).setStrokeStyle(2, 0xffbd3e);
+  const alert = this.add.text(0, -43, '!', { fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: '#ffdc78' }).setOrigin(0.5);
+  marker.add([defectArt(this, defect.kind), badge, alert]);
+  this.defects.push({ data: defect, marker });
+ }
+ for (const hazard of level.hazards) {
+  const visual = this.add.container(hazard.x, 440);
+  const y = hazard.kind === 'excavator' ? -18 : hazard.kind === 'pipe' ? -5 : 0;
+  visual.add(this.add.image(0, y, hazard.kind));
+  if (hazard.kind === 'excavator') {
+   this.tweens.add({ targets: visual, x: hazard.x + 104, duration: 2300, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+  } else if (hazard.kind === 'debris') {
+   visual.y = 275;
+   const warning = this.add.rectangle(hazard.x, level.ground - 3, 60, 6, 0xf3bc43)
+    .setStrokeStyle(1, 0x8e4532).setAlpha(0.2);
+   const sign = this.add.text(hazard.x, 316, '▼', {
+    fontFamily: 'Arial', fontSize: '24px', color: '#ffd664', stroke: '#54332b', strokeThickness: 3,
+   }).setOrigin(0.5);
+   this.tweens.chain({
+    repeat: -1,
+    tweens: [
+     { targets: warning, alpha: 1, duration: 720, onStart: () => sign.setVisible(true) },
+     { targets: visual, y: 441, duration: 360, ease: 'Quad.In' },
+     { targets: warning, alpha: 0.2, duration: 290, onStart: () => sign.setVisible(false) },
+     { targets: visual, y: 275, duration: 730, ease: 'Sine.InOut' },
+    ],
+   });
+  }
+  this.hazards.push({ ...hazard, visual });
+ }
+ this.player = this.physics.add.sprite(100, 400, 'bazza-idle').setDepth(3);
+ this.player.setSize(25,70).setOffset(12,5).setCollideWorldBounds(false);(this.player.body as Phaser.Physics.Arcade.Body).setGravityY(1050);this.physics.add.collider(this.player, this.platforms);
+ this.physics.add.collider(this.player, this.ledges, undefined, (_player, ledge) => {
+  const body = this.player.body as Phaser.Physics.Arcade.Body;
+  const surface = (ledge as Phaser.Types.Physics.Arcade.GameObjectWithBody).body as Phaser.Physics.Arcade.StaticBody;
+  return body.velocity.y >= 0 && body.prev.y + body.height <= surface.top + 1;
+ });
+ this.physics.add.overlap(this.player,this.items,(_p,obj)=>{const t=obj as Phaser.GameObjects.Image;const item=t.getData('item');if(session.collect(item.id,item.kind,this.time.now)){t.destroy();sparks(this,item.x,item.y);sound(item.kind==='coffee'?720:880,.12);this.float(item.x,item.y,item.kind==='coffee'?"HOW GOOD'S SMOKO!":item.kind==='roll'?'+1 HEALTH':`+${item.kind==='clipboard'?100:500}`);}});
+ this.cameras.main.startFollow(this.player,true,.09,.09,-180,0);this.cursors=this.input.keyboard!.createCursorKeys();this.keys=this.input.keyboard!.addKeys('A,D,W,E,SPACE,ESC') as Record<string,Phaser.Input.Keyboard.Key>;this.input.keyboard!.on('keydown-ESC',pause);hud();this.showMessage('WELCOME TO SITE, MATE!','Hold jump for more height. Gold clipboards mark optional routes.'); }
+ float(x:number,y:number,text:string){const t=this.add.text(x,y-25,text,{fontFamily:'Arial',fontSize:'16px',fontStyle:'bold',color:'#fff3b3',stroke:'#55432d',strokeThickness:3}).setOrigin(.5);this.tweens.add({targets:t,y:y-65,alpha:0,duration:1000,onComplete:()=>t.destroy()});}
+ showMessage(title:string,sub=''){const el=document.querySelector<HTMLElement>('#message');if(!el)return;el.innerHTML=`<b>${title}</b>${sub?`<span>${sub}</span>`:''}`;el.classList.add('visible');clearTimeout(this.bannerTimer);this.bannerTimer=setTimeout(()=>el.classList.remove('visible'),2800);}
+ update(){if(this.finished)return;const now=this.time.now;const body=this.player.body as Phaser.Physics.Arcade.Body;const onGround=body.blocked.down||body.touching.down;if(onGround)this.lastGround=now;const left=this.cursors.left.isDown||this.keys.A.isDown||touch.left;const right=this.cursors.right.isDown||this.keys.D.isDown||touch.right;const jump=this.cursors.up.isDown||this.keys.W.isDown||this.keys.SPACE.isDown||touch.jump;if(jump&&!this.jumpWas)this.jumpQueued=now;this.jumpWas=jump;const speed=now<session.powerUntil?290:220;body.setAccelerationX(left&&!right?-1400:right&&!left?1400:0);body.setDragX(left||right?0:1800);body.setMaxVelocity(speed,700);if(left!==right)this.player.setFlipX(left);if(now-this.jumpQueued<140&&now-this.lastGround<120){body.setVelocityY(-490);this.jumpQueued=-1000;this.lastGround=-1000;sound(380); }if(!jump&&body.velocity.y < -180)body.setVelocityY(-180);const pose = now < session.invincibleUntil - 1150 ? 'hurt'
+    : !onGround ? (body.velocity.y < 0 ? 'jump' : 'fall')
+    : Math.abs(body.velocity.x) > 25 ? (Math.floor(now / 100) % 2 === 0 ? 'stride' : 'step')
+    : 'idle';
+  this.player.setTexture(`bazza-${pose}`);this.player.setAlpha(now<session.invincibleUntil&&Math.floor(now/100)%2===0?.45:1);this.player.setTint(now<session.powerUntil?0xffdf78:0xffffff);
+ if (this.player.y > 560) {
+  session.invincibleUntil = 0;
+  if (session.damage(now)) {
+   body.reset(session.checkpoint, level.ground - 32);
+   this.cameras.main.centerOn(session.checkpoint + 180, 270);
+   this.jumpQueued = -1000;
+   this.lastGround = -1000;
+   this.hit();
+  }
+ }
+ for (const hazard of this.hazards) {
+  const bounds = hazardBounds[hazard.kind];
+  const left = hazard.visual.x + bounds.x;
+  const top = hazard.visual.y + bounds.y;
+  if (body.right > left && body.left < left + bounds.w &&
+      body.bottom > top && body.top < top + bounds.h && session.damage(now)) {
+   body.setAccelerationX(0);
+   body.setVelocity(this.player.x < hazard.visual.x ? -185 : 185, -210);
+   this.hit();
+  }
+ }
+ for (const cp of level.checkpoints) {
+  if (Math.abs(this.player.x - cp.x) <= 18 && session.checkpoint < cp.spawnX) {
+   session.checkpoint = cp.spawnX;
+   this.flags.get(cp.x)?.setFillStyle(0x91dbc1);
+   this.showMessage('CHECKPOINT REACHED', 'Nice one. Your progress is locked in.');
+   sound(740, .15);
+  }
+ }
+ this.near=this.defects.find(d=>!session.inspected.has(d.data.id)&&Math.abs(this.player.x-d.data.x)<65&&Math.abs(this.player.y-435)<95)?.data||null;const prompt=document.querySelector<HTMLElement>('#prompt')!;prompt.textContent=this.near?'[ E / ✓ ] INSPECT DODGY WORK':'';prompt.classList.toggle('visible',!!this.near);const inspect=this.keys.E.isDown||touch.inspect;if(inspect&&!this.inspectWas&&this.near&&session.inspect(this.near.id)){const d=this.defects.find(d=>d.data.id===this.near!.id)!;d.marker.setAlpha(.45);(d.marker.list[2] as Phaser.GameObjects.Text).setText('✓');const comments=["That's an NCR if I've ever seen one.","That's not a tolerance. That's a postcode.","Who signed this bloody thing off?","She'll be right? Not with that workmanship.","Bit optimistic calling that finished, mate."];this.showMessage(comments[session.inspected.size-1]);sparks(this,this.near.x,400,0xa6ede0);this.float(this.near.x,400,'+250');sound(980,.14);}this.inspectWas=inspect;
+ document.querySelector('#score')!.textContent=fmt(session.score);document.querySelector('#health')!.textContent='♥ '.repeat(session.health)+'♡ '.repeat(3-session.health);document.querySelector('#records')!.textContent=`${session.clipboards}/${totalClips}`;document.querySelector('#defects')!.textContent=`${session.inspected.size}/${level.defects.length}`;document.querySelector('#power')!.textContent=now<session.powerUntil?`☕ SMOKO ${Math.ceil((session.powerUntil-now)/1000)}s`:'';
+ if(session.status==='lost'){this.end(false);}else if(this.player.x>level.finish){session.finish(totalClips,level.defects.length);this.end(true);} }
+ hit(){sound(140,.2);this.cameras.main.shake(160,.008);this.showMessage('OORA! WATCH YOUR STEP.');}
+ end(won:boolean){this.finished=true;this.physics.pause();this.player.setTexture(won?'bazza-cheer':'bazza-hurt');if(won)sparks(this,this.player.x,this.player.y-22,0xffbd3e,16);sound(won?880:180,.3);result(won);}
+}
+class HudScene extends Phaser.Scene {constructor(){super('Hud');}}
+class PauseScene extends Phaser.Scene {constructor(){super('Pause');}}
+class GameOverScene extends Phaser.Scene {constructor(){super('GameOver');}}
+class LevelCompleteScene extends Phaser.Scene {constructor(){super('LevelComplete');}}
+game=new Phaser.Game({type:Phaser.AUTO,parent:'game',width:960,height:540,pixelArt:true,backgroundColor:'#9ed8d2',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:'arcade',arcade:{debug:false}},scene:[BootScene,PreloadScene,MainMenuScene,GameScene,HudScene,PauseScene,GameOverScene,LevelCompleteScene]});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.scene.isActive('Game'))pause();});

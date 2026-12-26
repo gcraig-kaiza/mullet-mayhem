@@ -1,0 +1,59 @@
+:root{font-family:'DM Sans',sans-serif;color:#fdf4db;background:#102b35;font-synthesis:none}*{box-sizing:border-box}html,body,#app{width:100%;height:100%;margin:0;overflow:hidden}body{touch-action:none}#app{position:relative;background:#102b35}#game{position:absolute;inset:0}canvas{image-rendering:pixelated}#overlay{position:absolute;inset:0;pointer-events:none}button{font:inherit;cursor:pointer;pointer-events:auto;border:0}button:focus-visible{outline:3px solid #fff;outline-offset:3px}.menu-overlay{background:linear-gradient(90deg,rgba(15,47,48,.96) 0%,rgba(15,47,48,.88) 37%,rgba(15,47,48,.08) 75%),linear-gradient(0deg,rgba(18,48,43,.65),transparent 28%)}.topbar{position:absolute;top:5%;left:5%;right:5%;display:flex;justify-content:space-between;align-items:center}.brand{display:flex;gap:10px;align-items:center;font-size:27px;font-weight:700;letter-spacing:-1.5px;line-height:.75}.brand small{display:block;font-size:7px;letter-spacing:1.4px;margin-top:7px}.brand-mark,.hud-brand{display:grid;place-items:center;background:#f9c53e;color:#173c38;font:900 26px 'Barlow Condensed';width:38px;height:38px;clip-path:polygon(50% 0,100% 100%,0 100%)}.top-right{display:flex;align-items:center;gap:20px;font-size:9px;letter-spacing:2px;font-weight:700}.sound,.pause{background:rgba(20,55,48,.45);border:1px solid #afc2a1;color:#fff7d8;width:38px;height:38px;font-size:21px}.menu-content{position:absolute;left:10%;top:21%;width:45%;max-width:480px}.eyebrow,.modal-kicker{font:800 11px 'Barlow Condensed';letter-spacing:3px;color:#f2c24d}.eyebrow{display:flex;align-items:center;gap:9px}.eyebrow span{width:22px;height:2px;background:#efbc42}h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:900;line-height:.78;margin:16px 0;letter-spacing:-1px}h1{font-size:clamp(52px,9vw,112px);text-shadow:4px 5px 0 #1d4740}h1 em,h2 em{font-style:normal;color:#f5bf3b}.tagline{font:800 clamp(13px,1.5vw,20px) 'Barlow Condensed';letter-spacing:2px;margin-top:22px}.tagline b{color:#f5c342}.menu-content p,.modal p,.result-card p{font-size:clamp(12px,1.15vw,15px);line-height:1.6;color:#d6e0ce;margin:17px 0}.primary{background:#f5c341;color:#193e37;padding:15px 20px;min-width:230px;text-align:left;font:900 15px 'Barlow Condensed';letter-spacing:1.5px;box-shadow:4px 4px 0 #b98227}.primary span{float:right;font-size:19px;line-height:15px}.primary:hover{background:#ffda69;transform:translateY(-2px)}.how{display:block;background:none;color:#f3eacd;font:800 11px 'Barlow Condensed';letter-spacing:1.5px;margin-top:15px;padding:8px 0}.menu-bottom{position:absolute;bottom:5%;left:5%;right:5%;display:flex;justify-content:space-between;align-items:center;font:700 9px 'Barlow Condensed';letter-spacing:1.5px;color:#d5e1c8}.menu-bottom b{color:#f8c943;font-size:15px;margin-left:7px}.modal-back,.result-overlay{position:absolute;inset:0;background:rgba(12,35,34,.83);display:grid;place-items:center;pointer-events:auto}.modal,.result-card{background:#234c43;border:2px solid #88a48a;box-shadow:8px 8px 0 rgba(0,0,0,.2);padding:30px;width:min(90vw,420px);max-height:90vh;overflow:auto}.modal h2,.result-card h2{font-size:48px;line-height:.9}.instructions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.instructions div{background:#183c36;padding:12px}.instructions b,.instructions span{display:block;font-size:11px}.instructions b{color:#f4c44a}.instructions span{margin-top:5px;color:#d6e0ce}.hint{font-size:11px!important;letter-spacing:1px}.secondary{display:block;background:#315f51;color:#fff4d6;margin-top:10px;padding:12px;width:230px;text-align:left;font:800 13px 'Barlow Condensed';letter-spacing:1px}.result-card{text-align:center}.result-card .primary{text-align:left}.result-card .how{margin:12px auto}.result-score{background:#183b35;padding:12px;margin:20px 0}.result-score small,.result-score strong{display:block}.result-score small,.result-stats small{font:800 10px 'Barlow Condensed';letter-spacing:2px;color:#c8d4b9}.result-score strong{font:900 42px 'Barlow Condensed';color:#f5c341}.result-stats{display:flex;justify-content:space-around;font:800 20px 'Barlow Condensed'}.result-stats small{display:block;margin-top:4px}.rating{margin:20px 0;font:800 10px 'Barlow Condensed';letter-spacing:2px}.rating b{display:block;font-size:20px;color:#f5c341;margin-top:6px}.hud{position:absolute;top:14px;left:2%;right:2%;display:flex;align-items:center;gap:clamp(10px,2vw,25px);background:rgba(20,58,50,.92);padding:8px 12px;border-bottom:3px solid #edba40;max-width:720px;margin:auto}.hud-brand{width:29px;height:29px;font-size:20px}.hud-item small,.hud-item b{display:block;white-space:nowrap}.hud-item small{font:700 9px 'Barlow Condensed';letter-spacing:1px;color:#adccb5}.hud-item b{font:800 17px 'Barlow Condensed';letter-spacing:.5px}.hearts{color:#f2a84f}.pause{margin-left:auto;width:31px;height:31px;font-size:14px}.power{font:800 12px 'Barlow Condensed';color:#ffcf50}.level-label{position:absolute;top:85px;left:3%;font:800 11px 'Barlow Condensed';letter-spacing:2px;color:#fff;text-shadow:1px 2px #426c60}.level-label span{color:#f6ca50;margin-right:8px}#message{position:absolute;top:19%;left:50%;transform:translateX(-50%);background:#234d42;color:#fff5d7;text-align:center;padding:10px 20px;border-bottom:3px solid #f4c143;opacity:0;transition:opacity .2s;font:800 15px 'Barlow Condensed';letter-spacing:1px;white-space:nowrap}#message span{display:block;font:500 11px 'DM Sans';letter-spacing:0;margin-top:3px}#message.visible,#prompt.visible{opacity:1}#prompt{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);background:#f5c341;color:#24453b;padding:7px 12px;font:900 12px 'Barlow Condensed';letter-spacing:1px;opacity:0}.touch{display:none;position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:max(15px,env(safe-area-inset-left));right:max(15px,env(safe-area-inset-right));justify-content:space-between}.touch button{width:53px;height:53px;border-radius:50%;background:rgba(30,69,57,.75);border:2px solid #e4dfb9;color:white;font-size:18px;margin-right:8px;touch-action:none}#rotate{display:none}@media(pointer:coarse){.touch{display:flex}}@media(max-height:500px){.topbar{top:3%}.menu-content{top:20%}.menu-content p{margin:8px 0}.menu-bottom{bottom:3%}.primary{padding:10px 16px}.tagline{margin-top:12px}h1{margin:8px 0}.hud{top:5px;padding:4px 10px}.level-label{top:60px}}@media(orientation:portrait) and (pointer:coarse){#rotate{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#173d38;color:#f5c341;font:800 24px 'Barlow Condensed';line-height:1.5;z-index:10}#rotate strong{font-size:28px} }
+
+/* Keep the arcade interface aligned with the fitted Phaser canvas. */
+#overlay {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(100%, calc(100dvh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  container-type: size;
+}
+.menu-overlay {
+  background: linear-gradient(90deg, #101d2beb 0%, #142232e0 32%, #18263670 49%, transparent 65%),
+              linear-gradient(0deg, #101d2bea, transparent 26%);
+}
+.topbar { top: 5%; }
+.brand-mark, .hud-brand { background: #ffcc57; color: #172836; }
+.menu-content { left: 6%; top: 20%; }
+.menu-content h1 {
+  font-size: 11.6cqw;
+  line-height: .76;
+  margin: 0;
+  letter-spacing: -.035em;
+  text-shadow: .035em .045em #0d1723;
+}
+.menu-content .tagline { font-size: 2.3cqw; margin-top: 2.6cqh; }
+.menu-content p { font-size: 1.65cqw; margin: 2.2cqh 0; }
+.menu-content .primary {
+  min-width: 0;
+  width: 23cqw;
+  padding: 1.8cqh 1.8cqw;
+  font-size: 1.9cqw;
+  background: #ffcc57;
+  color: #172836;
+  box-shadow: .4cqw .4cqw #a65b35;
+}
+.menu-content .how { margin-top: 1.35cqh; font-size: max(10px, 1.3cqw); }
+.menu-bottom { bottom: 4%; font-size: max(9px, 1.25cqw); }
+.hud { background: #172836f0; border-bottom-color: #ffcc57; }
+.modal-back, .result-overlay { background: #101d2bd9; }
+.modal, .result-card {
+  background: #233445;
+  border-color: #ac9773;
+  max-height: 92cqh;
+}
+@media (max-height: 480px) {
+  .brand { font-size: 20px; }
+  .brand-mark, .sound { width: 28px; height: 28px; }
+  .brand-mark { font-size: 20px; }
+  .menu-content .how { padding: 4px 0; }
+  .modal, .result-card { padding: 15px 20px; }
+}
+
+.level-label {
+  background: #172836e8;
+  padding: 5px 9px;
+  border-left: 2px solid #ffcc57;
+  color: #fff4d7;
+  text-shadow: none;
+}
