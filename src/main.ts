@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { pauseMusic, playEffect, playInspection, resetMusic, resumeMusic } from './audio';
+import { pauseMusic, playEffect, resetMusic, resumeMusic, type SoundEffect } from './audio';
 import { Session, loadSave, saveData, rating } from './model';
 import { level, totalClips } from './level';
 import { defectArt, drawBackdrop, ground, platform, prepareArt, sparks, trench } from './art';
@@ -13,8 +13,8 @@ let session = new Session();
 let game: Phaser.Game;
 const fmt = (n:number) => n.toLocaleString('en-AU');
 const icon = (name:string) => ({sound: save.sound ? '♫' : '♪', pause:'Ⅱ', play:'▶'}[name] || name);
-function sound(frequency = 600, duration = 0.09) {
- if (save.sound) playEffect(frequency, duration);
+function sound(effect: SoundEffect) {
+ if (save.sound) playEffect(effect);
 }
 function toggleSound() {
  save.sound = !save.sound;
@@ -128,11 +128,22 @@ class GameScene extends Phaser.Scene {
   const surface = (ledge as Phaser.Types.Physics.Arcade.GameObjectWithBody).body as Phaser.Physics.Arcade.StaticBody;
   return body.velocity.y >= 0 && body.prev.y + body.height <= surface.top + 1;
  });
- this.physics.add.overlap(this.player,this.items,(_p,obj)=>{const t=obj as Phaser.GameObjects.Image;const item=t.getData('item');if(session.collect(item.id,item.kind,this.time.now)){t.destroy();sparks(this,item.x,item.y);sound(item.kind==='coffee'?720:880,.12);this.float(item.x,item.y,item.kind==='coffee'?"HOW GOOD'S SMOKO!":item.kind==='roll'?'+1 HEALTH':`+${item.kind==='clipboard'?100:500}`);}});
+ this.physics.add.overlap(this.player, this.items, (_player, object) => {
+  const sprite = object as Phaser.GameObjects.Image;
+  const item = sprite.getData('item') as (typeof level.items)[number];
+  if (!session.collect(item.id, item.kind, this.time.now)) return;
+  sprite.destroy();
+  sparks(this, item.x, item.y);
+  sound(item.kind);
+  const message = item.kind === 'coffee' ? "HOW GOOD'S SMOKO!"
+   : item.kind === 'roll' ? '+1 HEALTH'
+   : item.kind === 'clipboard' ? '+100' : '+500';
+  this.float(item.x, item.y, message);
+ });
  this.cameras.main.startFollow(this.player,true,.09,.09,-180,0);this.cursors=this.input.keyboard!.createCursorKeys();this.keys=this.input.keyboard!.addKeys('A,D,W,E,SPACE,ESC') as Record<string,Phaser.Input.Keyboard.Key>;this.input.keyboard!.on('keydown-ESC',pause);hud();this.showMessage('WELCOME TO SITE, MATE!','Hold jump for more height. Gold clipboards mark optional routes.'); }
  float(x:number,y:number,text:string){const t=this.add.text(x,y-25,text,{fontFamily:'Arial',fontSize:'16px',fontStyle:'bold',color:'#fff3b3',stroke:'#55432d',strokeThickness:3}).setOrigin(.5);this.tweens.add({targets:t,y:y-65,alpha:0,duration:1000,onComplete:()=>t.destroy()});}
  showMessage(title:string,sub=''){const el=document.querySelector<HTMLElement>('#message');if(!el)return;el.innerHTML=`<b>${title}</b>${sub?`<span>${sub}</span>`:''}`;el.classList.add('visible');clearTimeout(this.bannerTimer);this.bannerTimer=setTimeout(()=>el.classList.remove('visible'),2800);}
- update(){if(this.finished)return;const now=this.time.now;const body=this.player.body as Phaser.Physics.Arcade.Body;const onGround=body.blocked.down||body.touching.down;if(onGround)this.lastGround=now;const left=this.cursors.left.isDown||this.keys.A.isDown||touch.left;const right=this.cursors.right.isDown||this.keys.D.isDown||touch.right;const jump=this.cursors.up.isDown||this.keys.W.isDown||this.keys.SPACE.isDown||touch.jump;if(jump&&!this.jumpWas)this.jumpQueued=now;this.jumpWas=jump;const speed=now<session.powerUntil?290:220;body.setAccelerationX(left&&!right?-1400:right&&!left?1400:0);body.setDragX(left||right?0:1800);body.setMaxVelocity(speed,700);if(left!==right)this.player.setFlipX(left);if(now-this.jumpQueued<140&&now-this.lastGround<120){body.setVelocityY(-490);this.jumpQueued=-1000;this.lastGround=-1000;sound(380); }if(!jump&&body.velocity.y < -180)body.setVelocityY(-180);const pose = now < session.invincibleUntil - 1150 ? 'hurt'
+ update(){if(this.finished)return;const now=this.time.now;const body=this.player.body as Phaser.Physics.Arcade.Body;const onGround=body.blocked.down||body.touching.down;if(onGround)this.lastGround=now;const left=this.cursors.left.isDown||this.keys.A.isDown||touch.left;const right=this.cursors.right.isDown||this.keys.D.isDown||touch.right;const jump=this.cursors.up.isDown||this.keys.W.isDown||this.keys.SPACE.isDown||touch.jump;if(jump&&!this.jumpWas)this.jumpQueued=now;this.jumpWas=jump;const speed=now<session.powerUntil?290:220;body.setAccelerationX(left&&!right?-1400:right&&!left?1400:0);body.setDragX(left||right?0:1800);body.setMaxVelocity(speed,700);if(left!==right)this.player.setFlipX(left);if(now-this.jumpQueued<140&&now-this.lastGround<120){body.setVelocityY(-490);this.jumpQueued=-1000;this.lastGround=-1000;sound('jump'); }if(!jump&&body.velocity.y < -180)body.setVelocityY(-180);const pose = now < session.invincibleUntil - 1150 ? 'hurt'
     : !onGround ? (body.velocity.y < 0 ? 'jump' : 'fall')
     : Math.abs(body.velocity.x) > 25 ? (Math.floor(now / 100) % 2 === 0 ? 'stride' : 'step')
     : 'idle';
@@ -163,14 +174,14 @@ class GameScene extends Phaser.Scene {
    session.checkpoint = cp.spawnX;
    this.flags.get(cp.x)?.setFillStyle(0x91dbc1);
    this.showMessage('CHECKPOINT REACHED', 'Nice one. Your progress is locked in.');
-   sound(740, .15);
+   sound('checkpoint');
   }
  }
- this.near=this.defects.find(d=>!session.inspected.has(d.data.id)&&Math.abs(this.player.x-d.data.x)<65&&Math.abs(this.player.y-435)<95)?.data||null;const prompt=document.querySelector<HTMLElement>('#prompt')!;prompt.textContent=this.near?'[ E / ✓ ] INSPECT DODGY WORK':'';prompt.classList.toggle('visible',!!this.near);const inspect=this.keys.E.isDown||touch.inspect;if(inspect&&!this.inspectWas&&this.near&&session.inspect(this.near.id)){const d=this.defects.find(d=>d.data.id===this.near!.id)!;d.marker.setAlpha(.45);(d.marker.list[2] as Phaser.GameObjects.Text).setText('✓');const comments=["That's an NCR if I've ever seen one.","That's not a tolerance. That's a postcode.","Who signed this bloody thing off?","She'll be right? Not with that workmanship.","Bit optimistic calling that finished, mate."];this.showMessage(comments[session.inspected.size-1]);sparks(this,this.near.x,400,0xa6ede0);this.float(this.near.x,400,'+250');if(save.sound)playInspection();}this.inspectWas=inspect;
+ this.near=this.defects.find(d=>!session.inspected.has(d.data.id)&&Math.abs(this.player.x-d.data.x)<65&&Math.abs(this.player.y-435)<95)?.data||null;const prompt=document.querySelector<HTMLElement>('#prompt')!;prompt.textContent=this.near?'[ E / ✓ ] INSPECT DODGY WORK':'';prompt.classList.toggle('visible',!!this.near);const inspect=this.keys.E.isDown||touch.inspect;if(inspect&&!this.inspectWas&&this.near&&session.inspect(this.near.id)){const d=this.defects.find(d=>d.data.id===this.near!.id)!;d.marker.setAlpha(.45);(d.marker.list[2] as Phaser.GameObjects.Text).setText('✓');const comments=["That's an NCR if I've ever seen one.","That's not a tolerance. That's a postcode.","Who signed this bloody thing off?","She'll be right? Not with that workmanship.","Bit optimistic calling that finished, mate."];this.showMessage(comments[session.inspected.size-1]);sparks(this,this.near.x,400,0xa6ede0);this.float(this.near.x,400,'+250');sound('inspection');}this.inspectWas=inspect;
  document.querySelector('#score')!.textContent=fmt(session.score);document.querySelector('#health')!.textContent='♥ '.repeat(session.health)+'♡ '.repeat(3-session.health);document.querySelector('#records')!.textContent=`${session.clipboards}/${totalClips}`;document.querySelector('#defects')!.textContent=`${session.inspected.size}/${level.defects.length}`;document.querySelector('#power')!.textContent=now<session.powerUntil?`☕ SMOKO ${Math.ceil((session.powerUntil-now)/1000)}s`:'';
  if(session.status==='lost'){this.end(false);}else if(this.player.x>level.finish){session.finish(totalClips,level.defects.length);this.end(true);} }
- hit(){sound(140,.2);this.cameras.main.shake(160,.008);this.showMessage('OORA! WATCH YOUR STEP.');}
- end(won:boolean){this.finished=true;this.physics.pause();this.player.setTexture(won?'bazza-cheer':'bazza-hurt');if(won)sparks(this,this.player.x,this.player.y-22,0xffbd3e,16);sound(won?880:180,.3);result(won);}
+ hit(){if(session.status !== 'lost')sound('damage');this.cameras.main.shake(160,.008);this.showMessage('OORA! WATCH YOUR STEP.');}
+ end(won:boolean){this.finished=true;this.physics.pause();this.player.setTexture(won?'bazza-cheer':'bazza-hurt');if(won)sparks(this,this.player.x,this.player.y-22,0xffbd3e,16);result(won);sound(won ? 'victory' : 'defeat');}
 }
 class HudScene extends Phaser.Scene {constructor(){super('Hud');}}
 class PauseScene extends Phaser.Scene {constructor(){super('Pause');}}
