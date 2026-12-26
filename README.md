@@ -2,6 +2,8 @@
 
 **Zero defects. Full mullet.**
 
+[Play Mullet Mayhem on GitHub Pages](https://gcraig-kaiza.github.io/mullet-mayhem/)
+
 Mullet Mayhem is a browser platformer set on an Australian construction site. Play as Bazza, a clipboard-wielding quality inspector, and make it through **The Concrete Jungle** to release the final hold point.
 
 ![Bazza in his yellow hard hat and orange hi-vis shirt, clipboard in hand, on a pixel-art construction site](src/assets/title.jpg)
