@@ -1,7 +1,22 @@
 import { test, expect } from '@playwright/test';
-test('starts, pauses and restarts a site session',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:"LET'S GO"})).toBeVisible();await page.getByRole('button',{name:"LET'S GO"}).click();await expect(page.locator('#score')).toHaveText('0');await page.keyboard.down('ArrowRight');await page.waitForTimeout(700);await page.keyboard.up('ArrowRight');await page.keyboard.press('Escape');await expect(page.getByText('TOOLS DOWN.')).toBeVisible();await page.getByRole('button',{name:'RESTART LEVEL'}).click();await expect(page.locator('#score')).toHaveText('0');});
 
-test('running under the tutorial platforms reaches the checkpoint and a trench fall costs one heart', async ({ page }) => {
+test('starts, pauses and restarts a site session', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: "LET'S GO" })).toBeVisible();
+  await page.getByRole('button', { name: "LET'S GO" }).click();
+  await expect(page.locator('#score')).toHaveText('0');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('TOOLS DOWN.')).toBeVisible();
+  await page.getByRole('button', { name: 'RESTART LEVEL' }).click();
+  await expect(page.locator('#score')).toHaveText('0');
+});
+
+test('running under the tutorial platforms reaches the checkpoint and a trench fall costs one heart', async ({
+  page,
+}) => {
   await page.goto('/');
   await page.getByRole('button', { name: "LET'S GO" }).click();
   await page.keyboard.down('ArrowRight');
