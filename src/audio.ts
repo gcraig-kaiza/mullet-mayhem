@@ -37,14 +37,20 @@ let musicStartedAt = 0;
 let musicOffset = 0;
 let musicBoosted = false;
 
-function getContext() {
+function getContext(resume = true) {
   try {
     context ??= new AudioContext();
-    if (context.state === 'suspended') void context.resume().catch(() => {});
+    if (resume && context.state === 'suspended') void context.resume().catch(() => {});
     return context;
   } catch {
     return undefined;
   }
+}
+
+export function prepareAudio() {
+  const ctx = getContext(false);
+  if (!ctx) return;
+  loop ??= createLoop(ctx);
 }
 
 function midiToHz(pitch: number) {

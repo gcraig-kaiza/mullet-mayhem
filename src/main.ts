@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { pauseMusic, playEffect, resetMusic, resumeMusic, setMusicBoost, type SoundEffect } from './audio';
+import { pauseMusic, playEffect, prepareAudio, resetMusic, resumeMusic, setMusicBoost, type SoundEffect } from './audio';
 import { Session, loadSave, saveData, rating } from './model';
 import { level, totalClips } from './level';
 import { defectArt, drawBackdrop, ground, platform, prepareArt, sparks, trench } from './art';
@@ -294,6 +294,7 @@ class PreloadScene extends Phaser.Scene {
   }
   create() {
     prepareArt(this);
+    prepareAudio();
     this.scene.start('Menu');
   }
 }
