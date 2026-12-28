@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { pauseMusic, playEffect, resetMusic, resumeMusic, type SoundEffect } from './audio';
+import { pauseMusic, playEffect, resetMusic, resumeMusic, setMusicBoost, type SoundEffect } from './audio';
 import { Session, loadSave, saveData, rating } from './model';
 import { level, totalClips } from './level';
 import { defectArt, drawBackdrop, ground, platform, prepareArt, sparks, trench } from './art';
@@ -178,7 +178,7 @@ class GameScene extends Phaser.Scene {
   }
  }
  this.near=this.defects.find(d=>!session.inspected.has(d.data.id)&&Math.abs(this.player.x-d.data.x)<65&&Math.abs(this.player.y-435)<95)?.data||null;const prompt=document.querySelector<HTMLElement>('#prompt')!;prompt.textContent=this.near?'[ E / ✓ ] INSPECT DODGY WORK':'';prompt.classList.toggle('visible',!!this.near);const inspect=this.keys.E.isDown||touch.inspect;if(inspect&&!this.inspectWas&&this.near&&session.inspect(this.near.id)){const d=this.defects.find(d=>d.data.id===this.near!.id)!;d.marker.setAlpha(.45);(d.marker.list[2] as Phaser.GameObjects.Text).setText('✓');const comments=["That's an NCR if I've ever seen one.","That's not a tolerance. That's a postcode.","Who signed this bloody thing off?","She'll be right? Not with that workmanship.","Bit optimistic calling that finished, mate."];this.showMessage(comments[session.inspected.size-1]);sparks(this,this.near.x,400,0xa6ede0);this.float(this.near.x,400,'+250');sound('inspection');}this.inspectWas=inspect;
- document.querySelector('#score')!.textContent=fmt(session.score);document.querySelector('#health')!.textContent='♥ '.repeat(session.health)+'♡ '.repeat(3-session.health);document.querySelector('#records')!.textContent=`${session.clipboards}/${totalClips}`;document.querySelector('#defects')!.textContent=`${session.inspected.size}/${level.defects.length}`;document.querySelector('#power')!.textContent=now<session.powerUntil?`☕ SMOKO ${Math.ceil((session.powerUntil-now)/1000)}s`:'';
+ document.querySelector('#score')!.textContent=fmt(session.score);document.querySelector('#health')!.textContent='♥ '.repeat(session.health)+'♡ '.repeat(3-session.health);document.querySelector('#records')!.textContent=`${session.clipboards}/${totalClips}`;document.querySelector('#defects')!.textContent=`${session.inspected.size}/${level.defects.length}`;document.querySelector('#power')!.textContent=now<session.powerUntil?`☕ SMOKO ${Math.ceil((session.powerUntil-now)/1000)}s`:'';setMusicBoost(now<session.powerUntil);
  if(session.status==='lost'){this.end(false);}else if(this.player.x>level.finish){session.finish(totalClips,level.defects.length);this.end(true);} }
  hit(){if(session.status !== 'lost')sound('damage');this.cameras.main.shake(160,.008);this.showMessage('OORA! WATCH YOUR STEP.');}
  end(won:boolean){this.finished=true;this.physics.pause();this.player.setTexture(won?'bazza-cheer':'bazza-hurt');if(won)sparks(this,this.player.x,this.player.y-22,0xffbd3e,16);result(won);sound(won ? 'victory' : 'defeat');}
