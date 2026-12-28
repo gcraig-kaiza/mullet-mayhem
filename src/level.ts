@@ -36,7 +36,7 @@ export const level = {
     { id: 'cert1', kind: 'certificate', x: 800, y: 220 },
     { id: 'cert2', kind: 'certificate', x: 3240, y: 245 },
     { id: 'coffee1', kind: 'coffee', x: 1310, y: 420 },
-    { id: 'coffee2', kind: 'coffee', x: 3800, y: 420 },
+    { id: 'coffee2', kind: 'coffee', x: 3715, y: 420 },
     { id: 'roll1', kind: 'roll', x: 2530, y: 420 },
     { id: 'roll2', kind: 'roll', x: 4240, y: 420 },
   ] as const,

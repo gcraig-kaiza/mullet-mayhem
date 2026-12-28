@@ -312,6 +312,15 @@ type HazardEntry = {
   x: number;
   kind: (typeof level.hazards)[number]['kind'];
   visual: Phaser.GameObjects.Container;
+  active: boolean;
+};
+
+const defectQuips: Record<string, string> = {
+  crack: "Cracked slab already? That's an NCR.",
+  bolts: 'Missing bolts? Who signed this bloody thing off?',
+  rebar: "Exposed rebar! That's not a tolerance, that's a postcode.",
+  misaligned: 'Bit optimistic calling that aligned, mate.',
+  workmanship: "She'll be right? Not with that workmanship.",
 };
 
 class GameScene extends Phaser.Scene {
@@ -329,6 +338,8 @@ class GameScene extends Phaser.Scene {
   jumpQueued = -1000;
   jumpWas = false;
   inspectWas = false;
+  wasOnGround = false;
+  peakFallSpeed = 0;
   finished = false;
   bannerTimer?: ReturnType<typeof setTimeout>;
 
@@ -345,6 +356,8 @@ class GameScene extends Phaser.Scene {
     this.jumpQueued = -1000;
     this.jumpWas = false;
     this.inspectWas = false;
+    this.wasOnGround = false;
+    this.peakFallSpeed = 0;
 
     this.physics.world.setBounds(0, 0, level.width, 700);
     this.cameras.main.setBounds(0, 0, level.width, 540);
@@ -374,6 +387,7 @@ class GameScene extends Phaser.Scene {
       left = gap.x + gap.w;
     }
     rect(left, 460, level.width - left, 80);
+    rect(-20, 0, 20, 700);
 
     for (const p of level.platforms) {
       platform(g, p.x - p.w / 2, p.y, p.w);
@@ -425,11 +439,24 @@ class GameScene extends Phaser.Scene {
     for (const hazard of level.hazards) {
       const visual = this.add.container(hazard.x, 440);
       const y = hazard.kind === 'excavator' ? -18 : hazard.kind === 'pipe' ? -5 : 0;
-      visual.add(this.add.image(0, y, hazard.kind));
+      const img = this.add.image(0, y, hazard.kind);
+      visual.add(img);
+      const entry: HazardEntry = { ...hazard, visual, active: true };
       if (hazard.kind === 'excavator') {
-        this.tweens.add({ targets: visual, x: hazard.x + 104, duration: 2300, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        this.tweens.add({
+          targets: visual,
+          x: hazard.x + 104,
+          duration: 2300,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.InOut',
+          onYoyo: () => img.setFlipX(true),
+          onRepeat: () => img.setFlipX(false),
+        });
       } else if (hazard.kind === 'debris') {
         visual.y = 275;
+        visual.setAlpha(0);
+        entry.active = false;
         const warning = this.add
           .rectangle(hazard.x, level.ground - 3, 60, 6, 0xf3bc43)
           .setStrokeStyle(1, 0x8e4532)
@@ -446,14 +473,46 @@ class GameScene extends Phaser.Scene {
         this.tweens.chain({
           repeat: -1,
           tweens: [
-            { targets: warning, alpha: 1, duration: 720, onStart: () => sign.setVisible(true) },
-            { targets: visual, y: 441, duration: 360, ease: 'Quad.In' },
-            { targets: warning, alpha: 0.2, duration: 290, onStart: () => sign.setVisible(false) },
-            { targets: visual, y: 275, duration: 730, ease: 'Sine.InOut' },
+            {
+              targets: warning,
+              alpha: 1,
+              duration: 720,
+              onStart: () => {
+                sign.setVisible(true);
+                visual.y = 275;
+                visual.setAlpha(0);
+                entry.active = false;
+              },
+            },
+            {
+              targets: visual,
+              y: 441,
+              alpha: 1,
+              duration: 360,
+              ease: 'Quad.In',
+              onStart: () => {
+                entry.active = true;
+              },
+              onComplete: () => {
+                entry.active = false;
+                sparks(this, hazard.x, 448, 0x9ba6a2, 6);
+              },
+            },
+            {
+              targets: [warning, visual],
+              alpha: 0.2,
+              duration: 290,
+              onStart: () => sign.setVisible(false),
+            },
+            {
+              targets: visual,
+              alpha: 0,
+              duration: 730,
+            },
           ],
         });
       }
-      this.hazards.push({ ...hazard, visual });
+      this.hazards.push(entry);
     }
 
     this.player = this.physics.add.sprite(100, 400, 'bazza-idle').setDepth(3);
@@ -521,7 +580,16 @@ class GameScene extends Phaser.Scene {
     const now = this.time.now;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const onGround = body.blocked.down || body.touching.down;
-    if (onGround) this.lastGround = now;
+    if (onGround) {
+      if (!this.wasOnGround && this.peakFallSpeed > 180) {
+        sparks(this, this.player.x, this.player.y + 34, 0xd8c6a0, 5);
+      }
+      this.lastGround = now;
+      this.peakFallSpeed = 0;
+    } else {
+      this.peakFallSpeed = Math.max(this.peakFallSpeed, body.velocity.y);
+    }
+    this.wasOnGround = onGround;
 
     const left = this.cursors.left.isDown || this.keys.A.isDown || touch.left;
     const right = this.cursors.right.isDown || this.keys.D.isDown || touch.right;
@@ -531,7 +599,9 @@ class GameScene extends Phaser.Scene {
     this.jumpWas = jump;
 
     const speed = now < session.powerUntil ? 290 : 220;
-    body.setAccelerationX(left && !right ? -1400 : right && !left ? 1400 : 0);
+    const accelLeft = body.velocity.x > 0 ? -2600 : -1400;
+    const accelRight = body.velocity.x < 0 ? 2600 : 1400;
+    body.setAccelerationX(left && !right ? accelLeft : right && !left ? accelRight : 0);
     body.setDragX(left || right ? 0 : 1800);
     body.setMaxVelocity(speed, 700);
     if (left !== right) this.player.setFlipX(left);
@@ -572,6 +642,7 @@ class GameScene extends Phaser.Scene {
     }
 
     for (const hazard of this.hazards) {
+      if (!hazard.active) continue;
       const bounds = hazardBounds[hazard.kind];
       const hLeft = hazard.visual.x + bounds.x;
       const hTop = hazard.visual.y + bounds.y;
@@ -617,14 +688,7 @@ class GameScene extends Phaser.Scene {
     if (inspect && !this.inspectWas && nearEntry && session.inspect(nearEntry.data.id)) {
       nearEntry.marker.setAlpha(0.45);
       nearEntry.alert.setText('✓');
-      const comments = [
-        "That's an NCR if I've ever seen one.",
-        "That's not a tolerance. That's a postcode.",
-        'Who signed this bloody thing off?',
-        "She'll be right? Not with that workmanship.",
-        'Bit optimistic calling that finished, mate.',
-      ];
-      this.showMessage(comments[session.inspected.size - 1]);
+      this.showMessage(defectQuips[nearEntry.data.kind] ?? "That's an NCR if I've ever seen one.");
       sparks(this, nearEntry.data.x, 400, 0xa6ede0);
       this.float(nearEntry.data.x, 400, '+250');
       sound('inspection');
