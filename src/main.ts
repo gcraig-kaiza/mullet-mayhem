@@ -20,6 +20,7 @@ type HudRefs = {
   power: HTMLElement;
   message: HTMLElement;
   prompt: HTMLElement;
+  touchInspect: HTMLButtonElement;
 };
 
 let hudRefs: HudRefs | null = null;
@@ -27,7 +28,7 @@ let lastHud = { score: -1, health: -1, records: -1, defects: -1, power: '', prom
 
 const fmt = (n: number) => n.toLocaleString('en-AU');
 const icon = (name: string) =>
-  ({ sound: save.sound ? '♫' : '♪', music: save.music ? '♫' : '♪', pause: 'Ⅱ', play: '▶' }[name] || name);
+  ({ sound: save.sound ? '🔊' : '🔇', music: save.music ? '♫' : '♪', pause: 'Ⅱ', play: '▶' }[name] || name);
 
 function sound(effect: SoundEffect) {
   if (save.sound) playEffect(effect);
@@ -51,13 +52,16 @@ function toggleMusic() {
 
 function buttonEvents() {
   document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((button) => {
-    button.textContent = icon('sound');
-    button.setAttribute('aria-label', 'Toggle sound');
+    const label = button.dataset.label;
+    button.textContent = label ? `${icon('sound')} ${label}: ${save.sound ? 'ON' : 'OFF'}` : icon('sound');
+    button.classList.toggle('is-off', !save.sound);
+    button.setAttribute('aria-label', 'Toggle sound effects');
     button.setAttribute('aria-pressed', String(save.sound));
     button.onclick = toggleSound;
   });
   document.querySelectorAll<HTMLButtonElement>('[data-music]').forEach((button) => {
-    button.textContent = icon('music');
+    const label = button.dataset.label;
+    button.textContent = label ? `${icon('music')} ${label}: ${save.music ? 'ON' : 'OFF'}` : icon('music');
     button.classList.toggle('is-off', !save.music);
     button.setAttribute('aria-label', 'Toggle background music');
     button.setAttribute('aria-pressed', String(save.music));
@@ -71,7 +75,10 @@ function menu() {
   overlay.innerHTML = `
     <div class="topbar">
       <div class="brand"><span class="brand-mark">A</span><span>assure<small>QUALITY, SORTED.</small></span></div>
-      <div class="top-right"><button class="sound" data-sound aria-label="Toggle sound">${icon('sound')}</button></div>
+      <div class="top-right">
+        <button class="sound" data-music aria-label="Toggle background music">${icon('music')}</button>
+        <button class="sound" data-sound aria-label="Toggle sound effects">${icon('sound')}</button>
+      </div>
     </div>
     <div class="menu-content">
       <h1>MULLET<br><em>MAYHEM</em></h1>
@@ -143,14 +150,14 @@ function result(won: boolean) {
         <small>${newHigh ? '★ NEW HIGH SCORE ★' : 'TOTAL SCORE'}</small>
         <strong>${fmt(session.score)}</strong>
       </div>
+      <div class="result-stats">
+        <span>▣ ${session.clipboards}/${totalClips}<small>RECORDS</small></span>
+        <span>✓ ${session.inspected.size}/${level.defects.length}<small>DEFECTS</small></span>
+        <span>♥ ${session.health}/3<small>HEALTH</small></span>
+      </div>
       ${
         won
-          ? `<div class="result-stats">
-               <span>▣ ${session.clipboards}/${totalClips}<small>RECORDS</small></span>
-               <span>✓ ${session.inspected.size}/${level.defects.length}<small>DEFECTS</small></span>
-               <span>♥ ${session.health}/3<small>HEALTH</small></span>
-             </div>
-             <div class="rating">QUALITY RATING <b>${rating(session.inspected.size, level.defects.length)}</b></div>`
+          ? `<div class="rating">QUALITY RATING <b>${rating(session.inspected.size, level.defects.length)}</b></div>`
           : `<p class="hint">HIGH SCORE &nbsp; ${fmt(save.highScore)}</p>`
       }
       <button class="primary" id="retry">${won ? 'PLAY AGAIN' : 'GIVE IT ANOTHER CRACK'} <span>→</span></button>
@@ -198,6 +205,7 @@ function hud() {
     power: document.querySelector('#power')!,
     message: document.querySelector('#message')!,
     prompt: document.querySelector('#prompt')!,
+    touchInspect: document.querySelector<HTMLButtonElement>('[data-key="inspect"]')!,
   };
   lastHud = { score: 0, health: 3, records: 0, defects: 0, power: '', prompt: '' };
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = () => pause();
@@ -224,6 +232,14 @@ function setupTouch() {
   });
 }
 
+function resumeGame() {
+  document.querySelector('.modal-back')?.remove();
+  if (game.scene.isPaused('Game')) {
+    game.scene.resume('Game');
+    if (save.sound && save.music) resumeMusic();
+  }
+}
+
 function pause() {
   if (!game.scene.isActive('Game')) return;
   game.scene.pause('Game');
@@ -241,16 +257,13 @@ function pause() {
         <p>Take five, mate. The concrete isn't going anywhere.</p>
         <button class="primary" id="resume">BACK TO IT <span>→</span></button>
         <button class="secondary" id="restart">RESTART LEVEL</button>
-        <button class="secondary" data-sound>${icon('sound')}</button>
+        <button class="secondary" data-sound data-label="SOUND"></button>
+        <button class="secondary" data-music data-label="MUSIC"></button>
         <button class="how" id="quit">MAIN MENU</button>
       </div>
     </div>`,
   );
-  document.querySelector<HTMLButtonElement>('#resume')!.onclick = () => {
-    document.querySelector('.modal-back')?.remove();
-    game.scene.resume('Game');
-    if (save.sound && save.music) resumeMusic();
-  };
+  document.querySelector<HTMLButtonElement>('#resume')!.onclick = resumeGame;
   document.querySelector<HTMLButtonElement>('#restart')!.onclick = () => {
     game.scene.stop('Game');
     start();
@@ -341,7 +354,7 @@ class GameScene extends Phaser.Scene {
   wasOnGround = false;
   peakFallSpeed = 0;
   finished = false;
-  bannerTimer?: ReturnType<typeof setTimeout>;
+  bannerTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super('Game');
@@ -546,8 +559,7 @@ class GameScene extends Phaser.Scene {
 
     this.cameras.main.startFollow(this.player, true, 0.09, 0.09, -180, 0);
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.keys = this.input.keyboard!.addKeys('A,D,W,E,SPACE,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
-    this.input.keyboard!.on('keydown-ESC', pause);
+    this.keys = this.input.keyboard!.addKeys('A,D,W,E,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     hud();
     this.showMessage('WELCOME TO SITE, MATE!', 'Hold jump for more height. Gold clipboards mark optional routes.');
   }
@@ -571,8 +583,8 @@ class GameScene extends Phaser.Scene {
     if (!el) return;
     el.innerHTML = `<b>${title}</b>${sub ? `<span>${sub}</span>` : ''}`;
     el.classList.add('visible');
-    clearTimeout(this.bannerTimer);
-    this.bannerTimer = setTimeout(() => el.classList.remove('visible'), 2800);
+    this.bannerTimer?.remove(false);
+    this.bannerTimer = this.time.delayedCall(2800, () => el.classList.remove('visible'));
   }
 
   update() {
@@ -681,6 +693,7 @@ class GameScene extends Phaser.Scene {
     if (hudRefs && promptText !== lastHud.prompt) {
       hudRefs.prompt.textContent = promptText;
       hudRefs.prompt.classList.toggle('visible', !!this.near);
+      hudRefs.touchInspect.classList.toggle('is-ready', !!this.near);
       lastHud.prompt = promptText;
     }
 
@@ -796,4 +809,13 @@ game = new Phaser.Game({
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.scene.isActive('Game')) pause();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (document.querySelector('.modal-back')) {
+    resumeGame();
+  } else if (game.scene.isActive('Game')) {
+    pause();
+  }
 });
