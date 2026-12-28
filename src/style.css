@@ -49,6 +49,18 @@
   .menu-content .how { padding: 4px 0; }
   .modal, .result-card { padding: 15px 20px; }
 }
+.hud-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hud-actions .pause {
+  margin-left: 0;
+}
+.hud-actions .pause.is-off {
+  opacity: 0.5;
+}
 
 .level-label {
   background: #172836e8;
