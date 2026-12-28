@@ -18,13 +18,15 @@ type HudRefs = {
   records: HTMLElement;
   defects: HTMLElement;
   power: HTMLElement;
+  progress: HTMLElement;
+  progressBar: HTMLElement;
   message: HTMLElement;
   prompt: HTMLElement;
   touchInspect: HTMLButtonElement;
 };
 
 let hudRefs: HudRefs | null = null;
-let lastHud = { score: -1, health: -1, records: -1, defects: -1, power: '', prompt: '' };
+let lastHud = { score: -1, health: -1, records: -1, defects: -1, power: '', prompt: '', progress: -1 };
 
 const fmt = (n: number) => n.toLocaleString('en-AU');
 const icon = (name: string) =>
@@ -118,8 +120,11 @@ function how() {
       </div>
     </div>`,
   );
-  document.querySelector<HTMLButtonElement>('#close-how')!.onclick = () =>
-    document.querySelector('.modal-back')?.remove();
+  const modalBack = overlay.querySelector<HTMLElement>('.modal-back');
+  modalBack?.addEventListener('click', (e) => {
+    if (e.target === modalBack) modalBack.remove();
+  });
+  document.querySelector<HTMLButtonElement>('#close-how')!.onclick = () => modalBack?.remove();
 }
 
 function start() {
@@ -135,7 +140,7 @@ function start() {
   game.scene.start('Game');
 }
 
-function result(won: boolean) {
+function result(won: boolean, progress = 100) {
   resetMusic();
   const newHigh = session.score > save.highScore;
   save.highScore = Math.max(save.highScore, session.score);
@@ -155,7 +160,11 @@ function result(won: boolean) {
       <div class="result-stats">
         <span>▣ ${session.clipboards}/${totalClips}<small>RECORDS</small></span>
         <span>✓ ${session.inspected.size}/${level.defects.length}<small>DEFECTS</small></span>
-        <span>♥ ${session.health}/3<small>HEALTH</small></span>
+        ${
+          won
+            ? `<span>♥ ${session.health}/3<small>HEALTH</small></span>`
+            : `<span>⚑ ${progress}%<small>SITE PROGRESS</small></span>`
+        }
       </div>
       ${
         won
@@ -186,7 +195,10 @@ function hud() {
         <button class="pause" id="pause" aria-label="Pause">Ⅱ</button>
       </div>
     </div>
-    <div class="level-label"><span>01</span> THE CONCRETE JUNGLE</div>
+    <div class="level-label">
+      <div class="level-label-row"><span>01</span> THE CONCRETE JUNGLE <b id="progress">0%</b></div>
+      <div class="level-progress"><div id="progress-bar"></div></div>
+    </div>
     <div id="message"></div>
     <div id="prompt"></div>
     <div class="touch">
@@ -205,11 +217,13 @@ function hud() {
     records: document.querySelector('#records')!,
     defects: document.querySelector('#defects')!,
     power: document.querySelector('#power')!,
+    progress: document.querySelector('#progress')!,
+    progressBar: document.querySelector('#progress-bar')!,
     message: document.querySelector('#message')!,
     prompt: document.querySelector('#prompt')!,
     touchInspect: document.querySelector<HTMLButtonElement>('[data-key="inspect"]')!,
   };
-  lastHud = { score: 0, health: 3, records: 0, defects: 0, power: '', prompt: '' };
+  lastHud = { score: 0, health: 3, records: 0, defects: 0, power: '', prompt: '', progress: 0 };
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = () => pause();
   buttonEvents();
   setupTouch();
@@ -265,6 +279,10 @@ function pause() {
       </div>
     </div>`,
   );
+  const modalBack = overlay.querySelector<HTMLElement>('.modal-back');
+  modalBack?.addEventListener('click', (e) => {
+    if (e.target === modalBack) resumeGame();
+  });
   document.querySelector<HTMLButtonElement>('#resume')!.onclick = resumeGame;
   document.querySelector<HTMLButtonElement>('#restart')!.onclick = () => {
     game.scene.stop('Game');
@@ -354,6 +372,8 @@ class GameScene extends Phaser.Scene {
   jumpQueued = -1000;
   jumpWas = false;
   inspectWas = false;
+  downWas = false;
+  dropUntil = 0;
   wasOnGround = false;
   peakFallSpeed = 0;
   finished = false;
@@ -372,6 +392,8 @@ class GameScene extends Phaser.Scene {
     this.jumpQueued = -1000;
     this.jumpWas = false;
     this.inspectWas = false;
+    this.downWas = false;
+    this.dropUntil = 0;
     this.wasOnGround = false;
     this.peakFallSpeed = 0;
 
@@ -537,6 +559,7 @@ class GameScene extends Phaser.Scene {
 
     this.physics.add.collider(this.player, this.platforms);
     this.physics.add.collider(this.player, this.ledges, undefined, (_player, ledge) => {
+      if (this.time.now < this.dropUntil) return false;
       const body = this.player.body as Phaser.Physics.Arcade.Body;
       const surface = (ledge as Phaser.Types.Physics.Arcade.GameObjectWithBody).body as Phaser.Physics.Arcade.StaticBody;
       return body.velocity.y >= 0 && body.prev.y + body.height <= surface.top + 1;
@@ -562,7 +585,7 @@ class GameScene extends Phaser.Scene {
 
     this.cameras.main.startFollow(this.player, true, 0.09, 0.09, -180, 0);
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.keys = this.input.keyboard!.addKeys('A,D,W,E,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = this.input.keyboard!.addKeys('A,D,W,S,E,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     hud();
     this.showMessage('WELCOME TO SITE, MATE!', 'Hold jump for more height. Gold clipboards mark optional routes.');
   }
@@ -608,7 +631,13 @@ class GameScene extends Phaser.Scene {
 
     const left = this.cursors.left.isDown || this.keys.A.isDown || touch.left;
     const right = this.cursors.right.isDown || this.keys.D.isDown || touch.right;
+    const down = this.cursors.down.isDown || this.keys.S.isDown;
     const jump = this.cursors.up.isDown || this.keys.W.isDown || this.keys.SPACE.isDown || touch.jump;
+
+    if (down && !this.downWas && onGround && this.player.y < level.ground - 40) {
+      this.dropUntil = now + 220;
+    }
+    this.downWas = down;
 
     if (jump && !this.jumpWas) this.jumpQueued = now;
     this.jumpWas = jump;
@@ -745,6 +774,12 @@ class GameScene extends Phaser.Scene {
       hudRefs.power.textContent = powerText;
       lastHud.power = powerText;
     }
+    const pct = Math.min(100, Math.max(0, Math.round((this.player.x / level.finish) * 100)));
+    if (pct !== lastHud.progress) {
+      hudRefs.progress.textContent = `${pct}%`;
+      hudRefs.progressBar.style.width = `${pct}%`;
+      lastHud.progress = pct;
+    }
   }
 
   hit(kind: 'trench' | keyof typeof hazardBounds = 'trench') {
@@ -793,7 +828,8 @@ class GameScene extends Phaser.Scene {
     this.physics.pause();
     this.player.setTexture(won ? 'bazza-cheer' : 'bazza-hurt');
     if (won) sparks(this, this.player.x, this.player.y - 22, 0xffbd3e, 16);
-    result(won);
+    const pct = won ? 100 : Math.min(100, Math.max(0, Math.round((this.player.x / level.finish) * 100)));
+    result(won, pct);
     sound(won ? 'victory' : 'defeat');
   }
 }

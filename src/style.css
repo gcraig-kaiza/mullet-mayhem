@@ -484,9 +484,33 @@ h2 em {
   color: #fff4d7;
 }
 
+.level-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .level-label span {
   color: #f6ca50;
-  margin-right: 8px;
+}
+
+.level-label b {
+  color: #adccb5;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.level-progress {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-top: 4px;
+}
+
+#progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #ffcc57;
+  transition: width 0.12s linear;
 }
 
 #message {
