@@ -155,7 +155,7 @@ class GameScene extends Phaser.Scene {
    this.cameras.main.centerOn(session.checkpoint + 180, 270);
    this.jumpQueued = -1000;
    this.lastGround = -1000;
-   this.hit();
+   this.hit('trench');
   }
  }
  for (const hazard of this.hazards) {
@@ -166,7 +166,7 @@ class GameScene extends Phaser.Scene {
       body.bottom > top && body.top < top + bounds.h && session.damage(now)) {
    body.setAccelerationX(0);
    body.setVelocity(this.player.x < hazard.visual.x ? -185 : 185, -210);
-   this.hit();
+   this.hit(hazard.kind);
   }
  }
  for (const cp of level.checkpoints) {
@@ -180,7 +180,41 @@ class GameScene extends Phaser.Scene {
  this.near=this.defects.find(d=>!session.inspected.has(d.data.id)&&Math.abs(this.player.x-d.data.x)<65&&Math.abs(this.player.y-435)<95)?.data||null;const prompt=document.querySelector<HTMLElement>('#prompt')!;prompt.textContent=this.near?'[ E / ✓ ] INSPECT DODGY WORK':'';prompt.classList.toggle('visible',!!this.near);const inspect=this.keys.E.isDown||touch.inspect;if(inspect&&!this.inspectWas&&this.near&&session.inspect(this.near.id)){const d=this.defects.find(d=>d.data.id===this.near!.id)!;d.marker.setAlpha(.45);(d.marker.list[2] as Phaser.GameObjects.Text).setText('✓');const comments=["That's an NCR if I've ever seen one.","That's not a tolerance. That's a postcode.","Who signed this bloody thing off?","She'll be right? Not with that workmanship.","Bit optimistic calling that finished, mate."];this.showMessage(comments[session.inspected.size-1]);sparks(this,this.near.x,400,0xa6ede0);this.float(this.near.x,400,'+250');sound('inspection');}this.inspectWas=inspect;
  document.querySelector('#score')!.textContent=fmt(session.score);document.querySelector('#health')!.textContent='♥ '.repeat(session.health)+'♡ '.repeat(3-session.health);document.querySelector('#records')!.textContent=`${session.clipboards}/${totalClips}`;document.querySelector('#defects')!.textContent=`${session.inspected.size}/${level.defects.length}`;document.querySelector('#power')!.textContent=now<session.powerUntil?`☕ SMOKO ${Math.ceil((session.powerUntil-now)/1000)}s`:'';setMusicBoost(now<session.powerUntil);
  if(session.status==='lost'){this.end(false);}else if(this.player.x>level.finish){session.finish(totalClips,level.defects.length);this.end(true);} }
- hit(){if(session.status !== 'lost')sound('damage');this.cameras.main.shake(160,.008);this.showMessage('OORA! WATCH YOUR STEP.');}
+ hit(kind: 'trench' | keyof typeof hazardBounds = 'trench'){
+  if(session.status !== 'lost')sound('damage');
+  this.cameras.main.shake(160,.008);
+  const quips = {
+   trench: [
+    ['DOWN THE TRENCH!', "That's not a shortcut, mate."],
+    ['SHOULD’VE CHECKED THE SWMS.', "Hope you've got your confined space ticket."],
+    ['GROUND CONTROL TO BAZZA.', "Safety officer's gonna have a field day."],
+   ],
+   barrier: [
+    ['MATE, IT WAS BRIGHT ORANGE.', 'Literally had a flashing light on it.'],
+    ['BARRIER: 1, BAZZA: 0.', 'Hi-vis works both ways, legend.'],
+    ['ROADWORK AHEAD? YEAH, OBVIOUSLY.', "Didn't even slow down for the cones."],
+   ],
+   excavator: [
+    ['WATCH THE SWING RADIUS!', "The operator didn't even spill his iced coffee."],
+    ['CLIPPED BY THE DIGGER!', 'Right of way goes to the 10-tonne machine.'],
+    ['OI! CHECK YOUR BLIND SPOT!', "That's gonna need a toolbox talk."],
+   ],
+   pipe: [
+    ['CLANG! MIND THE STORMWATER.', "Good thing you're wearing steel-caps."],
+    ['PIPE DREAM GONE WRONG.', 'Who left a 300mm pipe right there?'],
+    ['SHIN-DEEP IN CONCRETE!', "That's one way to test the drainage."],
+   ],
+   debris: [
+    ['HEADS UP, LEGEND!', "That warning triangle wasn't just decorative."],
+    ['HARD HAT EARNED ITS KEEP!', 'Bit heavier than a sausage roll, that one.'],
+    ['GRAVITY: STILL UNDEFEATED.', 'Somebody forgot the exclusion zone.'],
+   ],
+  }[kind];
+  const [title, sub] = quips[Math.floor(Math.random() * quips.length)];
+  const pops = kind === 'pipe' ? ['CLANG!', 'SHIN BUSTER!'] : kind === 'debris' ? ['BONK!', 'DUCK!'] : ['STREWTH!', 'CRIKEY!', 'OORA!'];
+  this.float(this.player.x, this.player.y - 24, pops[Math.floor(Math.random() * pops.length)]);
+  this.showMessage(title, sub);
+ }
  end(won:boolean){this.finished=true;this.physics.pause();this.player.setTexture(won?'bazza-cheer':'bazza-hurt');if(won)sparks(this,this.player.x,this.player.y-22,0xffbd3e,16);result(won);sound(won ? 'victory' : 'defeat');}
 }
 class HudScene extends Phaser.Scene {constructor(){super('Hud');}}
