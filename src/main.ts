@@ -38,6 +38,8 @@ function toggleSound() {
   save.sound = !save.sound;
   saveData(save);
   if (!save.sound) pauseMusic();
+  else if (save.music && game.scene.isActive('Game')) resumeMusic();
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   buttonEvents();
 }
 
